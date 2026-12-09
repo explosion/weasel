@@ -4,7 +4,7 @@ import shutil
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-import httpx
+import httpx2
 import typer
 from wasabi import msg
 
@@ -147,9 +147,8 @@ def fetch_asset(
 
     project_path (Path): Path to project directory.
     url (str): URL or path to asset.
+    dest (Path): Destination path, relative to the project directory.
     checksum (Optional[str]): Optional expected checksum of local file.
-    RETURNS (Optional[Path]): The path to the fetched asset or None if fetching
-        the asset failed.
     """
     dest_path = (project_path / dest).resolve()
     if dest_path.exists():
@@ -172,13 +171,14 @@ def fetch_asset(
         try:
             download_file(url, dest_path)
             msg.good(f"Downloaded asset {dest}")
-        except httpx.HTTPError as e:
+        except httpx2.HTTPError as e:
             if Path(url).exists() and Path(url).is_file():
                 # If it's a local file, copy to destination
                 shutil.copy(url, str(dest_path))
                 msg.good(f"Copied local asset {dest}")
             else:
                 msg.fail(f"Download failed: {dest}", e)
+                return
     if checksum and checksum != get_checksum(dest_path):
         msg.fail(f"Checksum doesn't match value defined in {PROJECT_FILE}: {dest}")
 
