@@ -37,18 +37,23 @@ def upload_file(src: Path, dest: Union[str, Path, "CloudPath"]) -> None:
 def download_file(
     src: Union[str, Path, "CloudPath"], dest: Path, *, force: bool = False
 ) -> None:
-    """Download a file using smart_open.
+    """Download a file. HTTP(S) URLs are fetched with httpx2, and anything
+    else (local paths, cloud storage) is read with smart_open.
 
     src (Union[str, Path, CloudPath]): The source path or URL.
     dest (Path): The destination path.
     force (bool): Whether to force download even if file exists.
         If False, the download will be skipped.
+    RAISES (httpx2.HTTPError): If an HTTP(S) download fails.
     """
     import smart_open
 
     if dest.exists() and not force:
         return None
     src = str(src)
+    if src.split("://", 1)[0].lower() in ("http", "https"):
+        _download_http(src, dest)
+        return None
     if src.startswith("az://"):
         src = src.replace("az", "azure", 1)
     transport_params = _transport_params(src)
@@ -57,6 +62,33 @@ def download_file(
     ) as input_file:
         with dest.open(mode="wb") as output_file:
             shutil.copyfileobj(input_file, output_file)
+
+
+def _download_http(url: str, dest: Path) -> None:
+    """Stream an HTTP(S) URL to dest. The body is saved byte for byte, without
+    content decoding, and is written to a temporary file that only replaces
+    dest once the download has completed, so a failed download never leaves
+    a partial file behind.
+    """
+    import httpx2
+
+    tmp_dest = dest.with_name(f".{dest.name}.part")
+    try:
+        with httpx2.stream(
+            "GET",
+            url,
+            headers={"Accept-Encoding": "identity"},
+            follow_redirects=True,
+            timeout=httpx2.Timeout(60.0),
+        ) as response:
+            response.raise_for_status()
+            with tmp_dest.open(mode="wb") as output_file:
+                for chunk in response.iter_raw():
+                    output_file.write(chunk)
+        os.replace(tmp_dest, dest)
+    finally:
+        if tmp_dest.exists():
+            tmp_dest.unlink()
 
 
 def _transport_params(url: str) -> Optional[Dict[str, Any]]:
