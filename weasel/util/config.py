@@ -41,17 +41,13 @@ def parse_config_overrides(
 
 def _parse_overrides(args: List[str], is_cli: bool = False) -> Dict[str, Any]:
     result = {}
+    args = list(args)
     while args:
         opt = args.pop(0)
         err = f"Invalid config override '{opt}'"
         if opt.startswith("--"):  # new argument
             orig_opt = opt
-            opt = opt.replace("--", "")
-            if "." not in opt:
-                if is_cli:
-                    raise NoSuchOption(orig_opt)
-                else:
-                    msg.fail(f"{err}: can't override top-level sections", exits=1)
+            opt = opt[2:]
             if "=" in opt:  # we have --opt=value
                 opt, value = opt.split("=", 1)
                 opt = opt.replace("-", "_")
@@ -60,6 +56,11 @@ def _parse_overrides(args: List[str], is_cli: bool = False) -> Dict[str, Any]:
                     value = "true"
                 else:
                     value = args.pop(0)
+            if "." not in opt:
+                if is_cli:
+                    raise NoSuchOption(orig_opt)
+                else:
+                    msg.fail(f"{err}: can't override top-level sections", exits=1)
             result[opt] = _parse_override(value)
         else:
             msg.fail(f"{err}: name should start with --", exits=1)
