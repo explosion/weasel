@@ -37,7 +37,6 @@ def make_tempdir() -> Generator[Path, None, None]:
     YIELDS (Path): The path of the temp directory.
     """
     d = Path(tempfile.mkdtemp())
-    yield d
 
     # On Windows, git clones use read-only files, which cause permission errors
     # when being deleted. This forcibly fixes permissions.
@@ -46,12 +45,15 @@ def make_tempdir() -> Generator[Path, None, None]:
         rmfunc(path)
 
     try:
-        if sys.version_info >= (3, 12):
-            shutil.rmtree(str(d), onexc=force_remove)
-        else:
-            shutil.rmtree(str(d), onerror=force_remove)
-    except PermissionError as e:
-        warnings.warn(Warnings.W801.format(dir=d, msg=e))
+        yield d
+    finally:
+        try:
+            if sys.version_info >= (3, 12):
+                shutil.rmtree(str(d), onexc=force_remove)
+            else:
+                shutil.rmtree(str(d), onerror=force_remove)
+        except PermissionError as e:
+            warnings.warn(Warnings.W801.format(dir=d, msg=e))
 
 
 def is_cwd(path: Union[Path, str]) -> bool:

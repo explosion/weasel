@@ -14,7 +14,8 @@ def get_hash(data, exclude: Iterable[str] = tuple()) -> str:
     RETURNS (str): The hash.
     """
     if isinstance(data, dict):
-        data = {k: v for k, v in data.items() if k not in exclude}
+        exclude_set = set(exclude)
+        data = {k: v for k, v in data.items() if k not in exclude_set}
     data_str = srsly.json_dumps(data, sort_keys=True).encode("utf8")
     return hashlib.md5(data_str).hexdigest()
 
