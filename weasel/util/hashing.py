@@ -29,11 +29,14 @@ def get_checksum(path: Union[Path, str]) -> str:
     path = Path(path)
     if not (path.is_file() or path.is_dir()):
         msg.fail(f"Can't get checksum for {path}: not a file or directory", exits=1)
-    if path.is_file():
-        return hashlib.md5(Path(path).read_bytes()).hexdigest()
-    else:
-        # TODO: this is currently pretty slow
-        dir_checksum = hashlib.md5()
-        for sub_file in sorted(fp for fp in path.rglob("*") if fp.is_file()):
-            dir_checksum.update(sub_file.read_bytes())
-        return dir_checksum.hexdigest()
+    files = (
+        [path]
+        if path.is_file()
+        else sorted(fp for fp in path.rglob("*") if fp.is_file())
+    )
+    checksum = hashlib.md5()
+    for file_path in files:
+        with file_path.open("rb") as file_:
+            for chunk in iter(lambda: file_.read(1024 * 1024), b""):
+                checksum.update(chunk)
+    return checksum.hexdigest()
